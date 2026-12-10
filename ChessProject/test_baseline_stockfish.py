@@ -2,6 +2,7 @@
 import chess
 import chess.engine
 import numpy as np
+import pytest
 
 from baseline_stockfish import analyse_rows, analyse_position, read_cache, result_rows
 from encoding import encode_move
@@ -72,3 +73,13 @@ def test_result_rows_top1_and_top3(tmp_path):
     rows = result_rows(dataset(), [0, 1, 2], cache, bands=[300, 300, 500], seen_players={"a"})
     assert [(r["top1"], r["topk"]) for r in rows] == [(True, True), (False, True), (False, False)]
     assert [r["seen_player"] for r in rows] == [True, False, False]
+
+
+def test_cache_is_refused_for_a_different_dataset(tmp_path):
+    cache_path = tmp_path / "cache.csv"
+    analyse_rows(FakeEngine(), dataset(), [0, 1], None, 3, cache_path)
+    # "Rebuilt" dataset: row 0 now holds a different position.
+    rebuilt = dataset()
+    rebuilt["fens"] = np.array(["8/8/8/8/8/8/P7/K6k w - - 0 1", START_FEN, START_FEN])
+    with pytest.raises(SystemExit):
+        analyse_rows(FakeEngine(), rebuilt, [0, 1, 2], None, 3, cache_path)

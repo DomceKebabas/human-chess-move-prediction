@@ -25,6 +25,17 @@ prediction, and where do predictions for weak and strong players differ?*
 Python 3.13 or newer. The code is in the `ChessProject/` folder; run every
 command from there.
 
+**macOS / Linux:**
+
+```bash
+git clone https://github.com/DomceKebabas/human-chess-move-prediction.git
+cd human-chess-move-prediction/ChessProject
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m pytest
+```
+
 **Windows (PowerShell):**
 
 ```bash
@@ -36,13 +47,14 @@ python -m pip install -r requirements.txt
 python -m pytest
 ```
 
-On macOS / Linux use `source .venv/bin/activate` instead of the activate line.
 `requirements.txt` installs the CPU build of PyTorch, which is enough for the
 tests and for Baseline 3. Train the CNN on a GPU (see *Training on Colab*).
 
-**Stockfish** (Baseline 2 only): download the Windows build from
-<https://stockfishchess.org/download/>, unzip it, and pass the `.exe` with
-`--engine`, or set the `STOCKFISH_PATH` environment variable once.
+**Stockfish** (Baseline 2 only): download the build for your system from
+<https://stockfishchess.org/download/> (on macOS, `brew install stockfish`
+also works if you use Homebrew). Pass the path of the program with
+`--engine`, or set the `STOCKFISH_PATH` environment variable once. If
+`stockfish` is on your PATH, no option is needed.
 
 ## Reproducing the dataset
 
@@ -80,7 +92,7 @@ python baseline_most_common.py dataset_all.npz --csv results_most_common_val.csv
 ```
 
 ```bash
-python baseline_stockfish.py dataset_all.npz --engine C:\tools\stockfish\stockfish.exe --csv results_stockfish_val.csv
+python baseline_stockfish.py dataset_all.npz --engine PATH/TO/stockfish --csv results_stockfish_val.csv
 ```
 
 ```bash
@@ -98,6 +110,11 @@ python summary_table.py results_*_val.csv
 - **Baseline 2** analyses 2,000 val positions per band (`--per-band`) at
   depth 12 with MultiPV 3. Engine output is cached in
   `stockfish_cache_val_d12.csv`, so a stopped run resumes where it left off.
+- **Training size:** the commands above train Baseline 3 on a random 100,000
+  of the ~665,000 train positions (`--train-limit`) so it runs quickly on a
+  laptop, while the CNN (below) uses all of them. When comparing models, report
+  the number of train positions next to each result, or drop `--train-limit`
+  to train the linear model on everything.
 - **Baseline 3** is softmax (multinomial logistic) regression on the
   flattened board + castling + rating, trained with the same code as the CNN.
   `--no-rating` gives the same model a constant rating. `--model mlp` adds

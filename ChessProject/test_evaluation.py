@@ -4,7 +4,7 @@ import csv
 import numpy as np
 
 from evaluation import (by_band_table, by_player_table, hit_rows, report, sample_rows_per_band,
-                        summarize, topk_from_scores, train_players)
+                        summarize, train_players)
 from splits import TEST, TRAIN, VAL
 
 
@@ -59,12 +59,6 @@ def test_sample_rows_per_band_caps_each_band_and_is_repeatable():
     assert sum(bands[i] == 300 for i in chosen) == 4
     assert sum(bands[i] == 500 for i in chosen) == 3      # fewer than 4 available: keep all
     assert chosen == sample_rows_per_band(rows_, bands, per_band=4, seed=1)
-
-
-def test_topk_from_scores_never_returns_illegal_moves_and_breaks_ties_by_index():
-    scores = np.array([[5.0, 1.0, 1.0, 9.0]])
-    legal = np.array([[True, True, True, False]])        # class 3 has the best score but is illegal
-    assert topk_from_scores(scores, legal, k=3).tolist() == [[0, 1, 2]]
 
 
 def test_hit_rows():

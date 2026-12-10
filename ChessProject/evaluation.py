@@ -126,18 +126,6 @@ def report(results, title, csv_path=None, band_width=BAND_WIDTH, top_band_start=
     return band_table
 
 
-def topk_from_scores(scores, legal, k):
-    """
-    Best k LEGAL move classes per row, best first.
-    scores: (n, NUM_MOVE_CLASSES) floats (logits or probabilities).
-    legal:  (n, NUM_MOVE_CLASSES) bool mask.
-    Ties are broken by the smaller class index (stable sort), so results are repeatable.
-    """
-    masked = np.where(legal, scores, -np.inf)
-    order = np.argsort(-masked, axis=1, kind="stable")[:, :k]
-    return order
-
-
 def hit_rows(bands, seen, targets, topk):
     """Result rows from top-k predictions: top1 = first guess right, topk = any guess right."""
     targets = np.asarray(targets)

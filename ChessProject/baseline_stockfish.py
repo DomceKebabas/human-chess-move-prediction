@@ -19,6 +19,9 @@ Engine output cache (--cache, CSV)
   mover's point of view; mate = +-10000). Phase 6 reuses the evaluations for
   the blunder analysis. Re-running with the same --cache skips the positions
   that were already analysed, so a long run can be stopped and resumed.
+  Each line also stores the position's FEN. If the dataset is rebuilt and a
+  row number now points to a different position, the cache is refused
+  instead of silently matching old engine answers to new positions.
 
 Installing Stockfish on Windows
   Download the Windows build from https://stockfishchess.org/download/, unzip
@@ -49,7 +52,7 @@ log = logging.getLogger(__name__)
 
 SPLIT_CODES = {"val": VAL, "test": TEST}
 MATE_SCORE = 10_000
-CACHE_FIELDS = ["row", "engine_moves", "best_cp", "human_cp"]
+CACHE_FIELDS = ["row", "fen", "engine_moves", "best_cp", "human_cp"]
 
 
 def score_cp(info, color):
@@ -81,15 +84,23 @@ def analyse_position(engine, fen, human_move_class, limit, k=3):
     return {"engine_moves": engine_moves, "best_cp": best_cp, "human_cp": human_cp}
 
 
-def read_cache(path):
-    """{row: record} from an existing cache CSV (empty if the file does not exist)."""
+def read_cache(path, fens=None):
+    """
+    {row: record} from an existing cache CSV (empty if the file does not exist).
+    If `fens` (the dataset's FEN column) is given, every cached row must still
+    hold the same position; otherwise the cache belongs to another dataset.
+    """
     path = Path(path)
     if not path.exists():
         return {}
     cache = {}
     with open(path, newline="", encoding="utf-8") as handle:
         for line in csv.DictReader(handle):
-            cache[int(line["row"])] = {
+            row = int(line["row"])
+            if fens is not None and (row >= len(fens) or line.get("fen") != str(fens[row])):
+                raise SystemExit(f"{path} was made for a different dataset (row {row} does not match). "
+                                 f"Delete it or pass another --cache file.")
+            cache[row] = {
                 "engine_moves": [int(m) for m in line["engine_moves"].split()],
                 "best_cp": int(line["best_cp"]),
                 "human_cp": int(line["human_cp"]),
@@ -109,7 +120,7 @@ def open_cache_for_append(path):
 
 def analyse_rows(engine, data, rows, limit, k, cache_path):
     """Analyse every row not yet in the cache; returns {row: record} for all rows."""
-    cache = read_cache(cache_path)
+    cache = read_cache(cache_path, data["fens"])
     todo = [row for row in rows if row not in cache]
     log.info("%d positions to analyse (%d already cached)", len(todo), len(rows) - len(todo))
     if not todo:
@@ -121,7 +132,7 @@ def analyse_rows(engine, data, rows, limit, k, cache_path):
         for done, row in enumerate(todo, 1):
             record = analyse_position(engine, str(data["fens"][row]), int(data["moves"][row]), limit, k)
             cache[row] = record
-            writer.writerow({"row": row, "engine_moves": " ".join(map(str, record["engine_moves"])),
+            writer.writerow({"row": row, "fen": str(data["fens"][row]), "engine_moves": " ".join(map(str, record["engine_moves"])),
                              "best_cp": record["best_cp"], "human_cp": record["human_cp"]})
             if done % 200 == 0:
                 handle.flush()

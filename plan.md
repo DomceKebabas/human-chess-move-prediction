@@ -51,17 +51,12 @@ the band decision is written down.
       spread over the whole month (proves reservoir sampling worked).
 - [x] (decided: limitation only) Provisional ratings: look for the `rating not an integer` count in the
       `make_datasets.py` log. If 0, add it to the limitations.
-- [x] (draft in `drafts/pr_description.md`, fill in scan time) Write the PR description with: scan time, games and positions per band,
+- [x] Write the PR description with: scan time, games and positions per band,
       split sizes, overlap report, baseline 1 table.
-- [ ] Reply to each review thread (resolved / decided / open), using the table
-      in `CLAUDE.md` section 5. PR #1 is already merged; reply on it anyway so
-      the reviewer sees the decisions.
-- [ ] `CLAUDE.md` (cited here in sections 5 and 7) and
-      `drafts/pr_description.md` are **not in the repo**. Recover `CLAUDE.md`
-      and commit it, or copy the parts you need into this file and remove
-      the references.
+- [ ] Reply to each review thread on PR #1 (resolved / decided / open). PR #1
+      is already merged; reply anyway so the reviewer sees the decisions.
 - [x] `requirements.txt` added (python-chess, numpy, zstandard, pytest, torch).
-- [x] README for Windows: `.venv\Scripts\activate`, Stockfish download.
+- [x] README install steps for macOS / Linux and Windows, Stockfish download.
 - [x] `make_datasets.py` now passes `--min-ply`, `--max-per-game`,
       `--min-plies` and `--seed` on to `build_dataset.py` (same defaults, so
       the existing dataset is unchanged).
@@ -179,8 +174,8 @@ Limit Stockfish work to a few thousand positions per band.
 - [ ] Main figure: top-1 accuracy by rating band, one line per model
       (baselines, CNN without rating, CNN with rating).
 - [ ] Report: question, data and filters, method, baselines, results,
-      ablations, error analysis, limitations (`CLAUDE.md` section 7 + player
-      overlap), conclusion.
+      ablations, error analysis, limitations (README *Limitations* section +
+      player overlap), conclusion.
 - [ ] README with the figure at the top and the final results table.
 - [ ] Make the repo public; CV bullet: *Built a model to predict human moves
       conditioned on player rating (PyTorch, Lichess data); achieved X% top-1
