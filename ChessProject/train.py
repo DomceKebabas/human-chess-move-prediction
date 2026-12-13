@@ -105,6 +105,10 @@ def main():
     parser.add_argument("--hidden", type=int, default=512, help="mlp hidden units")
     parser.add_argument("--channels", type=int, default=64, help="cnn channels")
     parser.add_argument("--blocks", type=int, default=3, help="cnn residual blocks (2 convs each)")
+    parser.add_argument("--head-channels", type=int, default=32,
+                        help="cnn channels before the last layer (smaller = fewer parameters, less overfitting)")
+    parser.add_argument("--dropout", type=float, default=0.0,
+                        help="cnn dropout before the last layer, e.g. 0.3 (0 = off)")
     parser.add_argument("--epochs", type=int, default=30, help="maximum epochs")
     parser.add_argument("--patience", type=int, default=3, help="early stopping patience (epochs)")
     parser.add_argument("--batch-size", type=int, default=512)
@@ -136,8 +140,8 @@ def main():
     val_rows = choose_rows(data["split"], VAL, args.val_limit, rng)
 
     config = {"name": name, "model": args.model, "use_rating": not args.no_rating, "hidden": args.hidden,
-              "channels": args.channels, "blocks": args.blocks, "head_channels": 32,
-              "train_rows": len(train_rows), "seed": args.seed}
+              "channels": args.channels, "blocks": args.blocks, "head_channels": args.head_channels, "dropout": args.dropout,
+              "weight_decay": args.weight_decay, "train_rows": len(train_rows), "seed": args.seed}
     model = build_model(config).to(device)
     log.info("%s: %s parameters, %s train / %s val positions, device %s", name,
              f"{count_parameters(model):,}", f"{len(train_rows):,}", f"{len(val_rows):,}", device)
