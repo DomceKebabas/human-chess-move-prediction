@@ -1,3 +1,5 @@
+# Machine learning course home-work of Monika Valavičiūtė and Dominykas Nemanis
+
 # Predicting human chess moves by rating
 
 Given a chess position and the rating of the player to move, predict the move a
