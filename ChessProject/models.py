@@ -67,19 +67,28 @@ class ResidualBlock(nn.Module):
 class MoveCNN(nn.Module):
     """
     17 input planes -> stem conv -> `blocks` residual blocks (2 convs each)
-    -> 1x1 conv to `head_channels` -> linear to 4168 move logits.
+    -> 1x1 conv to `head_channels` -> dropout -> linear to 4168 move logits.
     Default: 3 blocks = 6 conv layers in the body, 64 channels.
+
+    Almost all parameters sit in the last linear layer
+    (head_channels * 64 * 4168: 8.5M for head_channels=32), which is where the
+    model memorises the training positions. Two knobs against overfitting:
+      * head_channels: fewer channels = a smaller last layer (8 -> 2.1M).
+      * dropout: during training, randomly zero this fraction of the head's
+        outputs, so the last layer cannot rely on any single feature.
+        Dropout is switched off automatically by model.eval().
     """
 
     INPUT_PLANES = 12 + 4 + 1
 
-    def __init__(self, channels=64, blocks=3, head_channels=32):
+    def __init__(self, channels=64, blocks=3, head_channels=32, dropout=0.0):
         super().__init__()
         self.stem = nn.Sequential(nn.Conv2d(self.INPUT_PLANES, channels, 3, padding=1, bias=False),
                                   nn.BatchNorm2d(channels), nn.ReLU())
         self.body = nn.Sequential(*[ResidualBlock(channels) for _ in range(blocks)])
         self.head = nn.Sequential(nn.Conv2d(channels, head_channels, 1, bias=False),
                                   nn.BatchNorm2d(head_channels), nn.ReLU())
+        self.dropout = nn.Dropout(dropout)
         self.policy = nn.Linear(head_channels * 64, NUM_MOVE_CLASSES)
 
     def forward(self, boards, castling, rating):
@@ -88,7 +97,7 @@ class MoveCNN(nn.Module):
         rating_plane = rating[:, None, None, None].expand(batch, 1, 8, 8)
         x = torch.cat([boards, castling_planes, rating_plane], dim=1)
         x = self.head(self.body(self.stem(x)))
-        return self.policy(x.flatten(1))
+        return self.policy(self.dropout(x.flatten(1)))
 
 
 def build_model(config):
@@ -99,7 +108,9 @@ def build_model(config):
     if kind == "mlp":
         return FlatModel(hidden=config.get("hidden", 512))
     if kind == "cnn":
-        return MoveCNN(config.get("channels", 64), config.get("blocks", 3), config.get("head_channels", 32))
+        # .get with defaults: old checkpoints (saved before dropout existed) still load.
+        return MoveCNN(config.get("channels", 64), config.get("blocks", 3), config.get("head_channels", 32),
+                       config.get("dropout", 0.0))
     raise ValueError(f"unknown model {kind!r}")
 
 

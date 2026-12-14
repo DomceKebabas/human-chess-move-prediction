@@ -117,6 +117,30 @@ def test_rating_changes_the_cnn_output(batches):
     assert not torch.allclose(low, high)
 
 
+def test_dropout_only_acts_in_training_mode(batches):
+    torch.manual_seed(0)
+    model = build_model({"model": "cnn", "channels": 16, "blocks": 1, "dropout": 0.5})
+    batch = batches.batch(list(range(8)))
+    inputs = (batch["boards"], batch["castling"], batch["rating"])
+    model.eval()
+    assert torch.equal(model(*inputs), model(*inputs))          # eval: deterministic
+    model.train()
+    assert not torch.equal(model(*inputs), model(*inputs))      # train: random units dropped
+
+
+def test_head_channels_sets_the_size_of_the_last_layer():
+    model = build_model({"model": "cnn", "channels": 16, "blocks": 1, "head_channels": 8})
+    assert model.policy.in_features == 8 * 64
+    assert model.policy.out_features == NUM_MOVE_CLASSES
+
+
+def test_old_config_without_dropout_still_builds():
+    old_config = {"name": "cnn_rating", "model": "cnn", "use_rating": True, "hidden": 512,
+                  "channels": 64, "blocks": 3, "head_channels": 32, "train_rows": 664667, "seed": 0}
+    model = build_model(old_config)
+    assert model.dropout.p == 0.0 and model.policy.in_features == 32 * 64
+
+
 def test_cnn_can_overfit_100_positions(data):
     """Sanity check: a model that cannot memorise 100 positions has a bug."""
     torch.manual_seed(0)
@@ -158,3 +182,22 @@ def test_train_script_end_to_end(tmp_path, monkeypatch, data):
     model, saved = evaluate_model.load_checkpoint(checkpoint)
     assert saved["config"]["use_rating"] is True
     assert saved["config"]["model"] == "linear"
+
+
+def test_train_script_saves_cnn_regularisation_options(tmp_path, monkeypatch, data):
+    import evaluate_model
+    import train
+
+    dataset = tmp_path / "tiny.npz"
+    np.savez_compressed(dataset, **data)
+    monkeypatch.setattr(sys, "argv", ["train.py", str(dataset), "--model", "cnn", "--channels", "8",
+                                      "--blocks", "1", "--head-channels", "4", "--dropout", "0.3",
+                                      "--weight-decay", "0.05", "--epochs", "1", "--batch-size", "32",
+                                      "--checkpoint-dir", str(tmp_path / "ckpt"),
+                                      "--csv", str(tmp_path / "results.csv"), "--quiet"])
+    train.main()
+    model, saved = evaluate_model.load_checkpoint(tmp_path / "ckpt" / "cnn_rating.pt")
+    assert saved["config"]["head_channels"] == 4
+    assert saved["config"]["dropout"] == 0.3
+    assert saved["config"]["weight_decay"] == 0.05
+    assert model.policy.in_features == 4 * 64 and model.dropout.p == 0.3
